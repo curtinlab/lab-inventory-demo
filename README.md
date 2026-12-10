@@ -1,5 +1,7 @@
 # Lab Inventory (demo)
 
+Live site: https://curtinlab.github.io/lab-inventory-demo/
+
 A one-page lab inventory for a single four-shelf cabinet, built from an Excel file.
 
 - **`Demo_Lab_Inventory.xlsx`** holds the data, on the **Inventory**, **Locations**, **Orders** and **Read me** sheets.
@@ -34,7 +36,7 @@ The **Orders** sheet tracks each order through **Needed → Ordered → Received
 - **Marking it Ordered** relabels the issue and adds a comment.
 - **Received or Cancelled** closes the issue.
 
-The orderer is the repo owner by default. To change it, set a repository variable named `ORDER_ASSIGNEE` to another GitHub username. GitHub sends these emails to the address on the orderer's GitHub account, under that account's notification settings.
+The orderer is set by the repository variable `ORDER_ASSIGNEE`, currently `cdcurtin`. Change it under Settings → Secrets and variables → Actions → Variables. If it's empty, issues go to the repo owner, which only works when the owner is a person rather than an organization. GitHub sends these emails to the address on the orderer's GitHub account, under that account's notification settings.
 
 ## Running it locally
 
