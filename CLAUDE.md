@@ -71,6 +71,8 @@ Git can't merge two versions of an xlsx file, so always work from the latest cop
    - Redo the same edit on the fresh copy, then commit and push again.
 5. **If you can't push to `main` from this session,** for example because the session is limited to its own branch, tell the person. Don't open a pull request unless they ask for one.
 
+Orders can also start from the site's **Request reorder** button. That opens a `Reorder:` GitHub issue, and an Action adds the Orders row. Those rows look just like yours. Treat them the same, including when checking for an open order before flagging.
+
 When the push succeeds, tell the person:
 - the site will show the change in a minute or two
 - for flags and order changes, Chris will get an email through GitHub

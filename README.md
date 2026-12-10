@@ -42,6 +42,19 @@ The **Orders** sheet tracks each order through **Needed → Ordered → Received
 - **Marking it Ordered** relabels the issue and adds a comment.
 - **Received or Cancelled** closes the issue.
 
+### Requesting a reorder from the site
+
+Each item's detail panel has a **Request reorder** button. It opens a new GitHub issue that's already filled in, with a title like `Reorder: C-001 Tween 80…`. You can add a quantity and a note, then click **Create**.
+
+The Action in `.github/workflows/order-requests.yml` then:
+- adds a Needed row to the Orders sheet and pushes it
+- renames the issue to `[O-###] …`, labels it, and assigns it to the orderer
+- @mentions the orderer, so they get the same detailed email as any other order
+
+From there, it works like any other order.
+
+**Who can use it:** you need to be signed in to GitHub as a member of the organization or a collaborator on the repo. Requests from anyone else get a reply and are closed. A request for an item that already has an open order is closed with a link to that order. For people without GitHub, the panel also has an **email a request** link.
+
 ### Replying to the order email
 
 The orderer can update an order by replying to its email. The reply must start with one of these words:
@@ -72,5 +85,6 @@ Then open http://localhost:8765.
 ## Settings
 
 At the top of the `<script>` in `index.html`:
-- **`ORDER_EMAIL`** is where the "Email reorder request" button sends its email.
+- **`ORDER_EMAIL`** is where the "email a request" link sends its email.
+- **`GITHUB_REPO`** is the repo where **Request reorder** opens its issue.
 - **`SHELVES`** gives each shelf's outline on the photo as four corners (top-left, top-right, bottom-right, bottom-left), measured in pixels of `cabinet.jpg`. If you change the photo, update `PHOTO_SIZE` and retrace the corners.
