@@ -17,6 +17,17 @@ Rules for editing the spreadsheet are on its **Read me** sheet:
 - Dates are written as `YYYY-MM-DD`.
 - An item is **low** when Amount is at or below Reorder at.
 
+## Links to an item or shelf
+
+- `?item=C-016` opens the site with that item's shelf glowing on the photo, the list narrowed to that shelf, and a banner saying where the item is, how much there is, and its hazards. Claude uses these links when someone asks where something is. They also work as QR codes on shelves.
+- `?shelf=2` shows just that shelf.
+
+Opening an item's details also puts its link in the address bar, so you can copy and share it.
+
+## On a phone
+
+Open the site in Safari, then tap Share → **Add to Home Screen**. On Android, use Chrome's menu → **Add to Home screen**. It opens full-screen with its own icon.
+
 ## Hazards and safety info
 
 The Inventory sheet's **Hazards** column lists GHS hazard words, such as Flammable, Corrosive or Toxic. The **Safety info** column links to the chemical's Safety & Hazards page on PubChem, which links on to supplier SDSs.

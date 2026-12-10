@@ -1,8 +1,27 @@
 # Lab 228 inventory: instructions for Claude
 
-This repo is a lab inventory website. **All data lives in `Demo_Lab_Inventory.xlsx`.** `index.html` reads it in the browser, and GitHub Pages serves the site from `main`. Changing the inventory means editing the spreadsheet, then committing and pushing it. Don't edit `index.html`, `cabinet.jpg` or `.github/` unless someone asks for a change to the site itself.
+This repo is a lab inventory website. **All data lives in `Demo_Lab_Inventory.xlsx`.** `index.html` reads it in the browser, and GitHub Pages serves the site from `main`. Changing the inventory means editing the spreadsheet, then committing and pushing it. Don't edit `index.html`, `cabinet.jpg`, the icons or `.github/` unless someone asks for a change to the site itself.
 
 Read the spreadsheet's **Read me** sheet before your first edit in a session.
+
+## When someone asks a question
+
+People also ask things like *"where's the methanol?"*, *"what's on shelf 2?"*, *"what's low?"*, *"anything expired?"*, *"what's waiting to be ordered?"* or *"do we have a 0.22 µm filter?"*.
+
+- **Questions only read.** Run `git pull` first so you have the latest copy, then read the spreadsheet. Don't edit, commit or push unless the person asks for a change.
+- **Read the data with `openpyxl`.** Search loosely: by name, synonym or abbreviation (EtOH means ethanol, NaOH means sodium hydroxide), catalog #, CAS # or Notes. If several items match, list them.
+- **For each item, give:**
+  - the shelf and the amount with units
+  - its hazards, if any
+  - the expiration date, if it has one, and whether it's expired
+  - LOW, if Amount is at or below Reorder at
+  - any open order (Needed or Ordered), with its order ID
+- **Then add its link:** `https://curtinlab.github.io/lab-inventory-demo/?item=<ID>`. The page highlights the shelf on the cabinet photo and shows the item. Link a whole shelf with `?shelf=2`.
+  - On the phone this is the way to "show" where something is. Don't try to draw or attach images.
+- **For hazardous items,** list the hazard words and the **Safety info** link. If asked about storage, flag the usual conflicts: oxidizers with flammables, acids with bases, and bleach (hypochlorite) with acids or ammonia.
+  - Keep safety answers to what the SDS says, and point people to it and the lab's safety officer. Don't invent handling advice.
+- **If it isn't in the inventory,** say so. Offer to scan it in if they have it, or to flag it as needed.
+- **Keep it short.** These are usually quick questions asked on a phone.
 
 ## When someone sends a photo
 

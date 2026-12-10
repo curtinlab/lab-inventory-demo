@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lab Inventory</title>
+<meta name="theme-color" content="#1f4e79">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lab Inventory">
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
   :root {
@@ -31,6 +37,16 @@
           stroke-linejoin: round; cursor: pointer; transition: fill .15s; outline: none; }
   .band:hover, .band:focus-visible { fill: rgba(31,78,121,.32); }
   .band.active { fill: rgba(31,78,121,.48); stroke: #fff; stroke-width: 3; }
+  .band.found { fill: rgba(250,204,21,.42); stroke: #facc15; stroke-width: 5; animation: glow 1.1s ease-in-out 4; }
+  @keyframes glow { 50% { fill: rgba(250,204,21,.12); } }
+  #found { display: none; margin: 0 0 .7rem; padding: .6rem .75rem; border-radius: 8px; background: #fff8db;
+           border: 1px solid #f3d777; line-height: 1.45; position: relative; padding-right: 2rem; }
+  #found .where { font-size: 1.02rem; }
+  #found .acts { margin-top: .35rem; display: flex; gap: .4rem; flex-wrap: wrap; }
+  #found .acts button { font: inherit; font-size: .85rem; border: 1px solid var(--accent); color: var(--accent); background: #fff;
+                        border-radius: 6px; padding: .2rem .6rem; cursor: pointer; }
+  #found .x { position: absolute; top: .3rem; right: .4rem; border: 0; background: none; font-size: 1.2rem; cursor: pointer; color: var(--muted); }
+  tbody tr.found { background: #fff8db; }
   .tag { position: absolute; pointer-events: none; line-height: 1.2; padding: .2rem .55rem; border-radius: 999px;
          background: rgba(255,255,255,.95); color: var(--ink); font-size: .8rem; font-weight: 600;
          box-shadow: 0 1px 3px rgba(0,0,0,.25); white-space: nowrap; }
@@ -122,6 +138,7 @@
 <main id="app" hidden>
   <section id="cabinet" class="card">
     <h2>Lab 228 Zone 1</h2>
+    <div id="found" role="status"></div>
     <div id="photo">
       <img src="cabinet.jpg" alt="Photo of Lab 228 Zone 1, a storage cabinet with four shelves">
     </div>
@@ -180,7 +197,7 @@ const SHELVES = [
 
 // ── State ───────────────────────────────────────────────────────────────────
 let ITEMS = [], ORDERS = [];
-const view = { type: '', q: '', lowOnly: false, shelf: '', hazard: '', sortKey: 'ID', sortDir: 1 };
+const view = { type: '', q: '', lowOnly: false, shelf: '', hazard: '', found: '', sortKey: 'ID', sortDir: 1 };
 // GHS hazard words used in the Hazards column, with the short code shown in the table
 const HAZARDS = { 'Flammable': 'FLAM', 'Oxidizer': 'OXID', 'Explosive': 'EXPL', 'Compressed gas': 'GAS', 'Corrosive': 'CORR',
                   'Toxic': 'TOXIC', 'Irritant': 'IRR', 'Health hazard': 'HEALTH', 'Environmental': 'ENV' };
@@ -223,6 +240,7 @@ async function load() {
     document.getElementById('hazard').insertAdjacentHTML('beforeend',
       Object.keys(HAZARDS).filter(h => ITEMS.some(i => i._haz.includes(h))).map(h => `<option>${esc(h)}</option>`).join(''));
     render();
+    followLink();
   } catch (e) {
     const box = document.getElementById('error');
     box.style.display = 'block';
@@ -285,6 +303,7 @@ function render() {
     const poly = document.querySelector(`.band[data-shelf="${s.name}"]`);
     const tag  = document.querySelector(`.tag[data-shelf="${s.name}"]`);
     poly.classList.toggle('active', view.shelf === s.name);
+    poly.classList.toggle('found', !!view.found && ITEMS.find(i => i['ID'] === view.found)?.['Location'] === s.name);
     poly.setAttribute('aria-label', label);
     poly.querySelector('title').textContent = label;
     tag.textContent = `${s.name} · ${on.length}${lowN ? ` · ⚠ ${lowN}` : ''}`;
@@ -314,7 +333,7 @@ function render() {
   });
 
   document.getElementById('rows').innerHTML = rows.map(i => `
-    <tr data-id="${esc(i['ID'])}">
+    <tr data-id="${esc(i['ID'])}"${i['ID'] === view.found ? ' class="found"' : ''}>
       <td class="id">${esc(i['ID'])}</td>
       <td>${esc(i['Item name'])}<div class="type">${esc(i['Type'])}${i['Catalog #'] ? ' · ' + esc(i['Catalog #']) : ''}</div>${hazChips(i)}<div class="show-sm">${badges(i)}</div></td>
       <td class="hide-sm">${esc(i['Vendor'])}</td>
@@ -385,6 +404,7 @@ function openDetail(id) {
     </div>
     ${i._order ? '' : `<p class="small">Opens a pre-filled request on GitHub (lab members, signed in). Click <b>Create</b> and it's added to the Orders sheet and the orderer is emailed. You can also send Claude a photo and say it's needed, or <a href="${esc(mailto)}">email a request</a> instead.</p>`}`;
   d.querySelector('.close').onclick = closeDetail;
+  setLink(i['ID']);
   d.classList.add('open');
   d.setAttribute('aria-hidden', 'false');
   document.getElementById('scrim').style.display = 'block';
@@ -399,7 +419,57 @@ function orderNote(i) {
   return `<div class="order-note"><b>${esc(o['Order ID'])}</b> · ${when}` +
          `${o['Qty'] ? ` · qty ${esc(o['Qty'])}` : ''}${o['Notes'] ? `<br><span class="type">${esc(o['Notes'])}</span>` : ''}</div>`;
 }
+// ── Links to an item or shelf: ?item=C-016, ?shelf=2 ─────────────────────────
+// Claude's answers to "where is X?" link here. The item's shelf glows on the photo,
+// the list narrows to that shelf, and a banner says where it is and how much there is.
+function followLink() {
+  const p = new URLSearchParams(location.search);
+  const id = (p.get('item') || '').trim().toUpperCase();
+  const shelf = (p.get('shelf') || '').trim();
+  if (id) return showFound(id);
+  if (shelf) {
+    const name = /^\d$/.test(shelf) ? `Shelf ${shelf}` : shelf;
+    if (SHELVES.some(s => s.name.toLowerCase() === name.toLowerCase())) {
+      view.shelf = SHELVES.find(s => s.name.toLowerCase() === name.toLowerCase()).name;
+      render();
+      document.getElementById('cabinet').scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+}
+function showFound(id) {
+  const box = document.getElementById('found');
+  const i = ITEMS.find(x => x['ID'] === id);
+  if (!i) {
+    box.innerHTML = `<button class="x" aria-label="Close">×</button>No item <b>${esc(id)}</b> in the inventory.`;
+  } else {
+    view.found = i['ID'];
+    view.shelf = SHELVES.some(s => s.name === i['Location']) ? i['Location'] : '';
+    render();
+    const amount = `${esc(i['Amount'])} ${esc(i['Units'])}`.trim();
+    box.innerHTML = `<button class="x" aria-label="Close">×</button>
+      <div class="where"><b>${esc(i['Item name'])}</b> (${esc(i['ID'])}) is on <b>${esc(i['Location'] || 'no shelf recorded')}</b>${amount ? ` · ${amount}` : ''}</div>
+      <div>${hazChips(i, true)}${badges(i)}</div>
+      <div class="acts"><button class="more">Details${i['Safety info'] ? ' &amp; SDS' : ''}</button></div>`;
+    box.querySelector('.more').onclick = () => openDetail(i['ID']);
+  }
+  box.style.display = 'block';
+  box.querySelector('.x').onclick = clearFound;
+  document.getElementById('cabinet').scrollIntoView({ block: 'start' });   // banner and photo first
+}
+function clearFound() {
+  view.found = '';
+  document.getElementById('found').style.display = 'none';
+  setLink('');
+  render();
+}
+function setLink(id) {
+  const url = new URL(location.href);
+  url.search = id ? `?item=${encodeURIComponent(id)}` : '';
+  history.replaceState(null, '', url);
+}
+
 function closeDetail() {
+  setLink(view.found);
   document.getElementById('detail').classList.remove('open');
   document.getElementById('detail').setAttribute('aria-hidden', 'true');
   document.getElementById('scrim').style.display = 'none';
