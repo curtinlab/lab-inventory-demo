@@ -1,0 +1,38 @@
+# When someone uses the site's "Request reorder" button, GitHub opens a "Reorder: ..." issue.
+# This adds it to the Orders sheet as Needed, pushes it, and turns the issue into the order's issue.
+name: Order requests from the site
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: order-requests-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  request:
+    if: startsWith(github.event.issue.title, 'Reorder:') && !contains(github.event.issue.labels.*.name, 'order')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install openpyxl
+      - name: Add the request to the Orders sheet
+        run: python .github/scripts/handle_request.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ORDER_ASSIGNEE: ${{ vars.ORDER_ASSIGNEE || github.repository_owner }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+          AUTHOR_ASSOCIATION: ${{ github.event.issue.author_association }}

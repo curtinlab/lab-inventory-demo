@@ -166,7 +166,8 @@
 <script>
 // ── Settings ────────────────────────────────────────────────────────────────
 const DATA_FILE   = 'Demo_Lab_Inventory.xlsx';
-const ORDER_EMAIL = 'christopher.curtin@oregonstate.edu';   // who the "Email reorder request" button writes to
+const ORDER_EMAIL = 'christopher.curtin@oregonstate.edu';   // who the "email instead" link writes to
+const GITHUB_REPO = 'curtinlab/lab-inventory-demo';          // where "Request reorder" opens an issue (handled by .github/workflows/order-requests.yml)
 const PHOTO_SIZE = [1500, 2000];   // cabinet.jpg width x height in pixels
 // Each shelf is a 4-corner outline traced on the photo, in photo pixels:
 // top-left, top-right, bottom-right, bottom-left. Bottom edge = that shelf's front lip.
@@ -361,6 +362,12 @@ function openDetail(id) {
     url ? `Product page: ${url}` : '', ``, `Thanks!`,
   ].filter((l, n, a) => l !== '' || a[n - 1] !== '').join('\n');
   const mailto = `mailto:${ORDER_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const issueBody = [
+    `Item ID: ${i['ID']}`, `Item: ${i['Item name']}`, `Qty: `, `Notes: `, ``, `---`,
+    `Fill in Qty and Notes if you like (keep them on their lines), then click **Create**.`,
+    `The order bot adds this to the Orders sheet and emails the person who orders. It takes about a minute.`,
+  ].join('\n');
+  const request = `https://github.com/${GITHUB_REPO}/issues/new?title=${encodeURIComponent(`Reorder: ${i['ID']} ${i['Item name']}`)}&body=${encodeURIComponent(issueBody)}`;
 
   const d = document.getElementById('detail');
   d.innerHTML = `
@@ -374,9 +381,9 @@ function openDetail(id) {
       ${url ? `<dt>Product page</dt><dd><a href="${esc(url)}" target="_blank" rel="noopener">Open ↗</a></dd>` : ''}</dl>
     <div class="actions">
       ${safety ? `<a class="btn ghost" href="${esc(safety)}" target="_blank" rel="noopener">Safety info &amp; SDS (PubChem) ↗</a>` : ''}
-      ${i._order ? '' : `<a class="btn ${i._low ? 'warn' : ''}" href="${esc(mailto)}">Email reorder request</a>`}
+      ${i._order ? '' : `<a class="btn ${i._low ? 'warn' : ''}" href="${esc(request)}" target="_blank" rel="noopener">Request reorder ↗</a>`}
     </div>
-    ${i._order ? '' : `<p class="small">Or send Claude a photo and say it's needed, so the request is tracked in the Orders sheet.</p>`}`;
+    ${i._order ? '' : `<p class="small">Opens a pre-filled request on GitHub (lab members, signed in). Click <b>Create</b> and it's added to the Orders sheet and the orderer is emailed. You can also send Claude a photo and say it's needed, or <a href="${esc(mailto)}">email a request</a> instead.</p>`}`;
   d.querySelector('.close').onclick = closeDetail;
   d.classList.add('open');
   d.setAttribute('aria-hidden', 'false');
