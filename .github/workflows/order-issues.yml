@@ -1,0 +1,33 @@
+# Opens, updates and closes one GitHub issue per order in the Orders sheet.
+# GitHub emails the assignee (the orderer) when an issue is opened for them and when it gets comments.
+name: Order notifications
+
+on:
+  push:
+    branches: [main]
+    paths: [Demo_Lab_Inventory.xlsx]
+  workflow_dispatch:        # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: order-issues
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install openpyxl
+      - name: Sync orders to issues
+        run: python .github/scripts/sync_orders.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Who gets assigned (and emailed). Defaults to the repo owner; set a repo variable to change it.
+          ORDER_ASSIGNEE: ${{ vars.ORDER_ASSIGNEE || github.repository_owner }}

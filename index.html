@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab Inventory</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --ink: #1d2733; --muted: #637083; --line: #e2e6ec; --bg: #f6f7f9; --card: #fff;
+    --accent: #1f4e79; --low: #c2410c; --low-bg: #fff1e8; --exp: #b91c1c; --exp-bg: #fdecec;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1.5rem;
+           padding: 1rem 1.5rem; background: var(--accent); color: #fff; }
+  header h1 { margin: 0; font-size: 1.35rem; font-weight: 650; }
+  #summary { font-size: .95rem; opacity: .95; }
+  #summary b { font-weight: 650; }
+  #updated { font-size: .8rem; opacity: .75; display: block; text-align: right; }
+  main { display: grid; grid-template-columns: minmax(260px, 380px) 1fr; gap: 1.25rem; padding: 1.25rem 1.5rem; max-width: 1400px; margin: 0 auto; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+
+  /* Shelf map */
+  #cabinet { padding: .75rem; align-self: start; position: sticky; top: 1rem; }
+  #cabinet h2, .list-head h2 { margin: 0 0 .5rem; font-size: 1rem; }
+  #photo { position: relative; border-radius: 6px; overflow: hidden; line-height: 0; }
+  #photo img { width: 100%; display: block; }
+  #shelfmap { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .band { fill: rgba(31,78,121,.14); stroke: rgba(255,255,255,.85); stroke-width: 2; vector-effect: non-scaling-stroke;
+          stroke-linejoin: round; cursor: pointer; transition: fill .15s; outline: none; }
+  .band:hover, .band:focus-visible { fill: rgba(31,78,121,.32); }
+  .band.active { fill: rgba(31,78,121,.48); stroke: #fff; stroke-width: 3; }
+  .tag { position: absolute; pointer-events: none; line-height: 1.2; padding: .2rem .55rem; border-radius: 999px;
+         background: rgba(255,255,255,.95); color: var(--ink); font-size: .8rem; font-weight: 600;
+         box-shadow: 0 1px 3px rgba(0,0,0,.25); white-space: nowrap; }
+  .tag.has-low { background: var(--low); color: #fff; }
+  .hint { font-size: .8rem; color: var(--muted); margin: .5rem 0 0; }
+
+  /* List */
+  #list { padding: 1rem; min-width: 0; }
+  .list-head { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; margin-bottom: .75rem; }
+  .tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .tabs button { border: 0; background: #fff; padding: .4rem .85rem; font: inherit; cursor: pointer; color: var(--ink); }
+  .tabs button + button { border-left: 1px solid var(--line); }
+  .tabs button.on { background: var(--accent); color: #fff; }
+  #search { flex: 1 1 200px; padding: .45rem .7rem; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+  label.chk { display: inline-flex; gap: .35rem; align-items: center; font-size: .9rem; cursor: pointer; }
+  #shelfChip { display: none; font-size: .85rem; background: #e8eef5; color: var(--accent); border-radius: 999px; padding: .2rem .4rem .2rem .7rem; }
+  #shelfChip button { border: 0; background: none; cursor: pointer; color: inherit; font-size: 1rem; padding: 0 .3rem; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); cursor: pointer; user-select: none; white-space: nowrap; }
+  th.sorted::after { content: " ▲"; font-size: .7rem; }
+  th.sorted.desc::after { content: " ▼"; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  th.num { text-align: right; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: #f1f5fa; }
+  .id { font-family: ui-monospace, Menlo, monospace; font-size: .85rem; color: var(--muted); white-space: nowrap; }
+  .badge { display: inline-block; font-size: .7rem; font-weight: 700; padding: .1rem .45rem; border-radius: 4px; margin-right: .25rem; white-space: nowrap; }
+  .badge.low { color: var(--low); background: var(--low-bg); }
+  .badge.exp { color: var(--exp); background: var(--exp-bg); }
+  .badge.need { color: #854d0e; background: #fef3c7; }
+  .badge.ord { color: #1d4ed8; background: #e3edff; }
+  .order-note { background: #f4f7fb; border: 1px solid var(--line); border-radius: 8px; padding: .6rem .8rem; margin: 0 0 1rem; font-size: .9rem; }
+  .small { font-size: .8rem; color: var(--muted); margin-top: .6rem; }
+  .type { font-size: .75rem; color: var(--muted); }
+  .show-sm { display: none; margin-top: .2rem; }
+  #empty { padding: 2rem; text-align: center; color: var(--muted); display: none; }
+  #error { margin: 2rem auto; max-width: 600px; padding: 1rem 1.25rem; display: none; border-color: #f3c2c2; background: #fff7f7; }
+
+  /* Detail panel */
+  #scrim { position: fixed; inset: 0; background: rgba(15,23,32,.35); display: none; z-index: 10; }
+  #detail { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100%); background: #fff; z-index: 11;
+            transform: translateX(100%); transition: transform .2s ease; box-shadow: -4px 0 18px rgba(0,0,0,.15);
+            padding: 1.25rem 1.4rem; overflow-y: auto; }
+  #detail.open { transform: none; }
+  #detail .close { position: absolute; top: .6rem; right: .8rem; border: 0; background: none; font-size: 1.6rem; cursor: pointer; color: var(--muted); }
+  #detail h3 { margin: .2rem 2rem .4rem 0; font-size: 1.15rem; }
+  #detail dl { display: grid; grid-template-columns: 8.5rem 1fr; gap: .45rem .8rem; margin: 1rem 0; }
+  #detail dt { color: var(--muted); font-size: .85rem; }
+  #detail dd { margin: 0; word-break: break-word; }
+  .btn { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; padding: .55rem 1rem; border-radius: 8px; font-weight: 600; }
+  .btn.warn { background: var(--low); }
+
+  @media (max-width: 800px) {
+    main { grid-template-columns: 1fr; padding: 1rem; }
+    #cabinet { position: static; max-width: 420px; width: 100%; margin: 0 auto; }
+    header { padding: .9rem 1rem; }
+    #updated { text-align: left; }
+    .hide-sm { display: none; }
+    .show-sm { display: block; }
+    #list { padding: .75rem .5rem; }
+    th, td { padding: .45rem .35rem; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lab Inventory</h1>
+  <div>
+    <div id="summary">Loading…</div>
+    <span id="updated"></span>
+  </div>
+</header>
+
+<div id="error" class="card"></div>
+
+<main id="app" hidden>
+  <section id="cabinet" class="card">
+    <h2>Lab 228 Zone 1</h2>
+    <div id="photo">
+      <img src="cabinet.jpg" alt="Photo of Lab 228 Zone 1, a storage cabinet with four shelves">
+    </div>
+    <p class="hint">Click a shelf to show only its items. Orange means something on that shelf needs attention: low, expired or flagged as needed.</p>
+  </section>
+
+  <section id="list" class="card">
+    <div class="list-head">
+      <div class="tabs" role="tablist">
+        <button data-type="" class="on">All</button>
+        <button data-type="Chemical">Chemicals</button>
+        <button data-type="Supply">Supplies</button>
+      </div>
+      <input id="search" type="search" placeholder="Search name, vendor, catalog #, CAS…">
+      <label class="chk"><input type="checkbox" id="lowOnly"> Needs attention</label>
+      <span id="shelfChip"><span></span><button title="Show all shelves">×</button></span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th data-key="ID">ID</th>
+          <th data-key="Item name">Item</th>
+          <th data-key="Vendor" class="hide-sm">Vendor</th>
+          <th data-key="Amount" class="num">Amount</th>
+          <th data-key="Location">Shelf</th>
+          <th data-key="_status" class="hide-sm">Status</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div id="empty">No items match.</div>
+  </section>
+</main>
+
+<div id="scrim"></div>
+<aside id="detail" aria-hidden="true"></aside>
+
+<script>
+// ── Settings ────────────────────────────────────────────────────────────────
+const DATA_FILE   = 'Demo_Lab_Inventory.xlsx';
+const ORDER_EMAIL = 'christopher.curtin@oregonstate.edu';   // who the "Email reorder request" button writes to
+const PHOTO_SIZE = [1500, 2000];   // cabinet.jpg width x height in pixels
+// Each shelf is a 4-corner outline traced on the photo, in photo pixels:
+// top-left, top-right, bottom-right, bottom-left. Bottom edge = that shelf's front lip.
+const SHELVES = [
+  { name: 'Shelf 1', points: [[30, 230], [1470, 190], [1470, 600], [40, 735]] },
+  { name: 'Shelf 2', points: [[40, 735], [1470, 600], [1400, 1065], [160, 1305]] },
+  { name: 'Shelf 3', points: [[160, 1305], [1400, 1065], [1370, 1275], [210, 1585]] },
+  { name: 'Shelf 4', points: [[210, 1585], [1370, 1275], [1340, 1640], [280, 1905]] },
+];
+
+// ── State ───────────────────────────────────────────────────────────────────
+let ITEMS = [], ORDERS = [];
+const view = { type: '', q: '', lowOnly: false, shelf: '', sortKey: 'ID', sortDir: 1 };
+const today = new Date().toISOString().slice(0, 10);
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => (v === '' || v == null || isNaN(Number(v))) ? null : Number(v);
+
+// ── Load the spreadsheet ────────────────────────────────────────────────────
+async function load() {
+  try {
+    const res = await fetch(`${DATA_FILE}?v=${Date.now()}`);   // skip stale caches after a push
+    if (!res.ok) throw new Error(`Could not load ${DATA_FILE} (HTTP ${res.status}).`);
+    const wb = XLSX.read(await res.arrayBuffer());
+    const sheet = wb.Sheets['Inventory'];
+    if (!sheet) throw new Error('The workbook has no sheet named "Inventory".');
+    // Orders sheet: open orders are Needed or Ordered
+    ORDERS = wb.Sheets['Orders']
+      ? XLSX.utils.sheet_to_json(wb.Sheets['Orders'], { defval: '', raw: false }).filter(o => o['Order ID'])
+      : [];
+    const openOrders = ORDERS.filter(o => ['Needed', 'Ordered'].includes(String(o['Status']).trim()));
+    ITEMS = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false })
+      .filter(r => r['ID'] && r['Item name'])
+      .map(r => {
+        const amt = num(r['Amount']), min = num(r['Reorder at']);
+        const exp = String(r['Expiration date'] || '').trim();
+        r._low = amt != null && min != null && amt <= min;
+        r._expired = /^\d{4}-\d{2}-\d{2}$/.test(exp) && exp < today;
+        r._order = openOrders.filter(o => o['Item ID'] === r['ID']).pop() || null;   // latest open order
+        r._needed = r._order?.['Status'] === 'Needed';
+        r._onOrder = r._order?.['Status'] === 'Ordered';
+        r._attention = r._low || r._expired || r._needed;
+        r._status = (r._expired ? 8 : 0) + (r._needed ? 4 : 0) + (r._low ? 2 : 0) + (r._onOrder ? 1 : 0);
+        return r;
+      });
+    document.getElementById('app').hidden = false;
+    buildShelves();
+    render();
+  } catch (e) {
+    const box = document.getElementById('error');
+    box.style.display = 'block';
+    box.innerHTML = `<b>Couldn't load the inventory.</b><br>${esc(e.message)}` +
+      (location.protocol === 'file:' ? '<br><br>Open this page through a web server (for example <code>python3 -m http.server</code>), not by double-clicking the file.' : '');
+    document.getElementById('summary').textContent = '';
+  }
+}
+
+// ── Shelf bands over the photo ──────────────────────────────────────────────
+function buildShelves() {
+  const photo = document.getElementById('photo');
+  const [W, H] = PHOTO_SIZE;
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.id = 'shelfmap';
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  for (const s of SHELVES) {
+    const poly = document.createElementNS(NS, 'polygon');
+    poly.setAttribute('class', 'band');
+    poly.setAttribute('points', s.points.map(p => p.join(',')).join(' '));
+    poly.setAttribute('tabindex', '0');
+    poly.setAttribute('role', 'button');
+    poly.dataset.shelf = s.name;
+    const toggle = () => { view.shelf = view.shelf === s.name ? '' : s.name; render(); };
+    poly.addEventListener('click', toggle);
+    poly.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+    poly.appendChild(document.createElementNS(NS, 'title'));
+    svg.appendChild(poly);
+
+    // label pinned just inside the shelf's top-left corner
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.dataset.shelf = s.name;
+    const [x, y] = s.points[0];
+    tag.style.left = (x / W * 100 + 2) + '%';
+    tag.style.top  = (y / H * 100 + 1.2) + '%';
+    photo.appendChild(tag);
+  }
+  photo.appendChild(svg);
+  photo.querySelectorAll('.tag').forEach(t => photo.appendChild(t));   // keep labels above the shapes
+}
+
+// ── Render ──────────────────────────────────────────────────────────────────
+function render() {
+  // header summary
+  const count = f => ITEMS.filter(f).length;
+  document.getElementById('summary').innerHTML =
+    `<b>${ITEMS.length}</b> items · <b>${count(i => i._low)}</b> low · <b>${count(i => i._expired)}</b> expired` +
+    ` · <b>${count(i => i._needed)}</b> needed · <b>${count(i => i._onOrder)}</b> on order`;
+  const latest = ITEMS.map(i => String(i['Last updated'] || '')).sort().pop();
+  document.getElementById('updated').textContent = latest ? `Data updated ${latest}` : '';
+
+  // shelf bands
+  for (const s of SHELVES) {
+    const on = ITEMS.filter(i => i['Location'] === s.name);
+    const lowN = on.filter(i => i._attention).length;
+    const label = `${s.name}: ${on.length} items${lowN ? `, ${lowN} need attention` : ''}`;
+    const poly = document.querySelector(`.band[data-shelf="${s.name}"]`);
+    const tag  = document.querySelector(`.tag[data-shelf="${s.name}"]`);
+    poly.classList.toggle('active', view.shelf === s.name);
+    poly.setAttribute('aria-label', label);
+    poly.querySelector('title').textContent = label;
+    tag.textContent = `${s.name} · ${on.length}${lowN ? ` · ⚠ ${lowN}` : ''}`;
+    tag.classList.toggle('has-low', lowN > 0);
+  }
+
+  // filter
+  const q = view.q.toLowerCase();
+  let rows = ITEMS.filter(i =>
+    (!view.type || i['Type'] === view.type) &&
+    (!view.shelf || i['Location'] === view.shelf) &&
+    (!view.lowOnly || i._attention || i._onOrder) &&
+    (!q || ['ID','Item name','Vendor','Catalog #','CAS #','Notes'].some(k => String(i[k]).toLowerCase().includes(q))));
+
+  // sort
+  const k = view.sortKey;
+  rows.sort((a, b) => {
+    const x = a[k], y = b[k];
+    const nx = num(x), ny = num(y);
+    const c = (nx != null && ny != null) ? nx - ny : String(x).localeCompare(String(y), undefined, { numeric: true });
+    return c * view.sortDir;
+  });
+  document.querySelectorAll('th').forEach(th => {
+    th.classList.toggle('sorted', th.dataset.key === k);
+    th.classList.toggle('desc', th.dataset.key === k && view.sortDir < 0);
+  });
+
+  document.getElementById('rows').innerHTML = rows.map(i => `
+    <tr data-id="${esc(i['ID'])}">
+      <td class="id">${esc(i['ID'])}</td>
+      <td>${esc(i['Item name'])}<div class="type">${esc(i['Type'])}${i['Catalog #'] ? ' · ' + esc(i['Catalog #']) : ''}</div><div class="show-sm">${badges(i)}</div></td>
+      <td class="hide-sm">${esc(i['Vendor'])}</td>
+      <td class="num">${esc(i['Amount'])} <span class="type">${esc(i['Units'])}</span></td>
+      <td>${esc(String(i['Location']).replace('Shelf ', ''))}</td>
+      <td class="hide-sm">${badges(i)}</td>
+    </tr>`).join('');
+  document.getElementById('empty').style.display = rows.length ? 'none' : 'block';
+
+  const chip = document.getElementById('shelfChip');
+  chip.style.display = view.shelf ? 'inline-flex' : 'none';
+  chip.querySelector('span').textContent = view.shelf;
+}
+
+function badges(i) {
+  return (i._expired ? '<span class="badge exp">EXPIRED</span>' : '') +
+         (i._low ? '<span class="badge low">LOW</span>' : '') +
+         (i._needed ? '<span class="badge need">NEEDED</span>' : '') +
+         (i._onOrder ? '<span class="badge ord">ON ORDER</span>' : '');
+}
+
+// ── Detail panel ────────────────────────────────────────────────────────────
+function openDetail(id) {
+  const i = ITEMS.find(x => x['ID'] === id);
+  if (!i) return;
+  const fields = [
+    ['Type', i['Type']], ['Vendor', i['Vendor']], ['Catalog #', i['Catalog #']], ['CAS #', i['CAS #']],
+    ['Amount', `${i['Amount']} ${i['Units']}`], ['Reorder at', i['Reorder at']], ['Location', i['Location']],
+    ['Expiration date', i['Expiration date']], ['Notes', i['Notes']], ['Last updated', i['Last updated']],
+  ].filter(([, v]) => String(v ?? '').trim() !== '');
+  const url = String(i['Product URL'] || '').trim();
+  const subject = `Reorder request: ${i['Item name']} (${i['ID']})`;
+  const body = [
+    `Please reorder:`, ``,
+    `Item: ${i['Item name']}`, `Vendor: ${i['Vendor']}`, `Catalog #: ${i['Catalog #']}`,
+    `Current stock: ${i['Amount']} ${i['Units']} (reorder at ${i['Reorder at']})`, `Inventory ID: ${i['ID']}`,
+    url ? `Product page: ${url}` : '', ``, `Thanks!`,
+  ].filter((l, n, a) => l !== '' || a[n - 1] !== '').join('\n');
+  const mailto = `mailto:${ORDER_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+  const d = document.getElementById('detail');
+  d.innerHTML = `
+    <button class="close" aria-label="Close">×</button>
+    <div class="id">${esc(i['ID'])}</div>
+    <h3>${esc(i['Item name'])}</h3>
+    <div>${badges(i)}</div>
+    ${orderNote(i)}
+    <dl>${fields.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}
+      ${url ? `<dt>Product page</dt><dd><a href="${esc(url)}" target="_blank" rel="noopener">Open ↗</a></dd>` : ''}</dl>
+    ${i._order ? '' : `<a class="btn ${i._low ? 'warn' : ''}" href="${esc(mailto)}">Email reorder request</a>
+    <p class="small">Or send Claude a photo and say it's needed, so the request is tracked in the Orders sheet.</p>`}`;
+  d.querySelector('.close').onclick = closeDetail;
+  d.classList.add('open');
+  d.setAttribute('aria-hidden', 'false');
+  document.getElementById('scrim').style.display = 'block';
+}
+function orderNote(i) {
+  const o = i._order;
+  if (!o) return '';
+  const by = o['Requested by'] ? ` by ${esc(o['Requested by'])}` : '';
+  const when = o['Status'] === 'Ordered'
+    ? `On order since ${esc(o['Date ordered'] || '?')}`
+    : `Needed: flagged ${esc(o['Date requested'] || '')}${by}`;
+  return `<div class="order-note"><b>${esc(o['Order ID'])}</b> · ${when}` +
+         `${o['Qty'] ? ` · qty ${esc(o['Qty'])}` : ''}${o['Notes'] ? `<br><span class="type">${esc(o['Notes'])}</span>` : ''}</div>`;
+}
+function closeDetail() {
+  document.getElementById('detail').classList.remove('open');
+  document.getElementById('detail').setAttribute('aria-hidden', 'true');
+  document.getElementById('scrim').style.display = 'none';
+}
+
+// ── Wire up controls ────────────────────────────────────────────────────────
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  view.type = b.dataset.type;
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  render();
+});
+document.getElementById('search').oninput = e => { view.q = e.target.value; render(); };
+document.getElementById('lowOnly').onchange = e => { view.lowOnly = e.target.checked; render(); };
+document.querySelector('#shelfChip button').onclick = () => { view.shelf = ''; render(); };
+document.querySelectorAll('th').forEach(th => th.onclick = () => {
+  view.sortDir = view.sortKey === th.dataset.key ? -view.sortDir : (th.dataset.key === '_status' ? -1 : 1);
+  view.sortKey = th.dataset.key;
+  render();
+});
+document.getElementById('rows').onclick = e => { const tr = e.target.closest('tr'); if (tr) openDetail(tr.dataset.id); };
+document.getElementById('scrim').onclick = closeDetail;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
+
+load();
+</script>
+</body>
+</html>

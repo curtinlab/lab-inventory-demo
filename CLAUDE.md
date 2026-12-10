@@ -1,0 +1,60 @@
+# Lab 228 inventory: instructions for Claude
+
+This repo is a lab inventory website. **All data lives in `Demo_Lab_Inventory.xlsx`.** `index.html` reads it in the browser, and GitHub Pages serves the site from `main`. Changing the inventory means editing the spreadsheet, then committing and pushing it. Don't edit `index.html`, `cabinet.jpg` or `.github/` unless someone asks for a change to the site itself.
+
+Read the spreadsheet's **Read me** sheet before your first edit in a session.
+
+## When someone sends a photo
+
+Most requests are a photo of a product taken on a phone, often with no text or very little. Do this:
+
+1. **Read the label.** Pick out the item name, vendor, catalog #, CAS # (for chemicals) and size.
+2. **Look it up in the Inventory sheet.** Match on catalog # first, then on name. Also check **Orders** for an open order on that item (Status Needed or Ordered).
+3. **Ask one short question** that offers only the choices that make sense:
+   - **Not in inventory:** *Scan it in as a new item?*
+   - **In inventory:** *Update the count* · *Flag it as needed* · *Something else*
+   - **In inventory, with an order marked Ordered:** offer *Mark it received* first. This is usually a delivery arriving.
+   - **In inventory, with an order marked Needed:** also offer *Mark it ordered*.
+4. **Ask for anything the photo can't tell you.** That usually means the amount and which shelf. Ask the person's initials once per session, for "Requested by".
+5. **Show the row you'll write, in plain words, and wait for a yes.** Then edit the spreadsheet, commit and push, as described below.
+
+If the label can't be read, say so and ask for a closer photo. Don't guess catalog numbers or CAS numbers.
+
+## The actions
+
+| Action | Inventory sheet | Orders sheet |
+|---|---|---|
+| **Scan in a new item** | Add a row. Use the next ID (`C-###` for chemicals, `S-###` for supplies), the amount, units, shelf and Reorder at (ask, or suggest a sensible number). Set Last updated to today. | none |
+| **Update the count** | Set Amount and Last updated. If Amount is now at or below Reorder at, ask: *"That's now low. Flag it as needed?"* | Add a Needed row if they say yes |
+| **Flag as needed** | none | Add a row: next `O-###` ID, Item ID, name, vendor, catalog #, optional Qty, Status `Needed`, Requested by, Date requested = today |
+| **Mark ordered** | none | Set Status to `Ordered` and Date ordered to today |
+| **Mark received** | Add what arrived to Amount and set Last updated | Set Status to `Received` and Date received to today |
+| **Cancel an order** | none | Set Status to `Cancelled` |
+
+Don't add a second open order for an item that already has one marked Needed or Ordered. Tell the person it's already flagged.
+
+## Editing the spreadsheet
+
+- **Use Python with `openpyxl`,** and run `pip install openpyxl` first if it's missing. Load the workbook normally, *not* with `data_only=True`, then save it back to the same file. Don't use pandas to write it, because pandas drops the dropdowns and formatting.
+- **Formats:**
+  - Dates are text in `YYYY-MM-DD` form.
+  - Amount, Reorder at and Qty are plain numbers, never text like "~40".
+  - Location is exactly `Shelf 1`, `Shelf 2`, `Shelf 3` or `Shelf 4`.
+- **Keep rows grouped:** put a new chemical after the last `C-` row and a new supply after the last `S-` row.
+- **Never save the photo into the repo.**
+
+## Committing and pushing
+
+Git can't merge two versions of an xlsx file, so always work from the latest copy and push straight away.
+
+1. Before each edit, run `git checkout main && git pull`.
+2. Make **one action per commit**, with a message like `Scan in: Acetone (C-018), Shelf 2`, `Flag needed: O-003 Ethanol`, `Received: O-002 Ethanol`.
+3. Run `git push origin main` straight after committing.
+4. **If the push is rejected,** someone else pushed first:
+   - Run `git fetch origin && git reset --hard origin/main`. This throws away only your just-made commit.
+   - Redo the same edit on the fresh copy, then commit and push again.
+5. **If you can't push to `main` from this session,** for example because the session is limited to its own branch, tell the person. Don't open a pull request unless they ask for one.
+
+When the push succeeds, tell the person:
+- the site will show the change in a minute or two
+- for flags and order changes, Chris will get an email through GitHub

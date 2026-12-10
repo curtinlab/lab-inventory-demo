@@ -1,0 +1,53 @@
+# Lab Inventory (demo)
+
+A one-page lab inventory for a single four-shelf cabinet, built from an Excel file.
+
+- **`Demo_Lab_Inventory.xlsx`** holds the data, on the **Inventory**, **Locations**, **Orders** and **Read me** sheets.
+- **`index.html`** loads the spreadsheet in the browser (using [SheetJS](https://sheetjs.com)) and shows it with a clickable shelf photo, search, filters and a reorder button.
+- **`cabinet.jpg`** is the photo of the cabinet.
+
+## Updating the inventory
+
+Edit `Demo_Lab_Inventory.xlsx`, then commit and push. The site picks up the change on the next page load, with no build step. GitHub Pages can take a minute or two to update.
+
+Rules for editing the spreadsheet are on its **Read me** sheet:
+- IDs are `C-###` for chemicals and `S-###` for supplies.
+- Dates are written as `YYYY-MM-DD`.
+- An item is **low** when Amount is at or below Reorder at.
+
+## Scanning items in with Claude
+
+`CLAUDE.md` tells Claude Code how to handle a photo of a product. Send the photo from a Claude Code session that's connected to this repo, for example on your phone. Claude reads the label, finds the item, and asks what you want to do:
+- scan it in
+- update the count
+- flag it as needed
+- mark it ordered
+- mark it received
+
+It then edits the spreadsheet, commits and pushes. Product photos are never saved in the repo.
+
+## Order notifications
+
+The **Orders** sheet tracks each order through **Needed → Ordered → Received** (or **Cancelled**). On every push that changes the spreadsheet, the GitHub Action in `.github/workflows/order-issues.yml` keeps one GitHub issue per order up to date:
+
+- **A new Needed order** opens an issue assigned to the orderer, and GitHub emails them.
+- **Marking it Ordered** relabels the issue and adds a comment.
+- **Received or Cancelled** closes the issue.
+
+The orderer is the repo owner by default. To change it, set a repository variable named `ORDER_ASSIGNEE` to another GitHub username. GitHub sends these emails to the address on the orderer's GitHub account, under that account's notification settings.
+
+## Running it locally
+
+The page has to be served over HTTP, because opening the file directly blocks it from loading the spreadsheet. From this folder, run:
+
+```bash
+python3 -m http.server 8765
+```
+
+Then open http://localhost:8765.
+
+## Settings
+
+At the top of the `<script>` in `index.html`:
+- **`ORDER_EMAIL`** is where the "Email reorder request" button sends its email.
+- **`SHELVES`** gives each shelf's outline on the photo as four corners (top-left, top-right, bottom-right, bottom-left), measured in pixels of `cabinet.jpg`. If you change the photo, update `PHOTO_SIZE` and retrace the corners.
