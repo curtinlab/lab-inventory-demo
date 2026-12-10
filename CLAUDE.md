@@ -38,6 +38,7 @@ Don't add a second open order for an item that already has one marked Needed or 
 - **Use Python with `openpyxl`,** and run `pip install openpyxl` first if it's missing. Load the workbook normally, *not* with `data_only=True`, then save it back to the same file. Don't use pandas to write it, because pandas drops the dropdowns and formatting.
 - **Formats:**
   - Dates are text in `YYYY-MM-DD` form.
+  - **"Today" means today in the lab's time zone, Pacific time.** Get it with `TZ=America/Los_Angeles date +%F`. Don't use the session's clock directly: cloud sessions run on UTC, which is already tomorrow in the evening in Oregon.
   - Amount, Reorder at and Qty are plain numbers, never text like "~40".
   - Location is exactly `Shelf 1`, `Shelf 2`, `Shelf 3` or `Shelf 4`.
 - **Keep rows grouped:** put a new chemical after the last `C-` row and a new supply after the last `S-` row.
