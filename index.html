@@ -84,6 +84,17 @@
   #detail dd { margin: 0; word-break: break-word; }
   .btn { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; padding: .55rem 1rem; border-radius: 8px; font-weight: 600; }
   .btn.warn { background: var(--low); }
+  .btn.ghost { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
+  .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+  #hazard { padding: .4rem .5rem; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff; }
+  .hz { display: inline-block; font-size: .68rem; font-weight: 700; padding: .05rem .4rem; border-radius: 4px; margin: .2rem .25rem 0 0;
+        color: #fff; white-space: nowrap; letter-spacing: .02em; }
+  .hz.big { font-size: .8rem; padding: .15rem .55rem; }
+  .hz-Flammable { background: #dc2626; }       .hz-Oxidizer { background: #ca8a04; }
+  .hz-Explosive { background: #ea580c; }       .hz-Compressed-gas { background: #475569; }
+  .hz-Corrosive { background: #1f2937; }       .hz-Toxic { background: #7f1d1d; }
+  .hz-Irritant { background: #d97706; }        .hz-Health-hazard { background: #a21caf; }
+  .hz-Environmental { background: #15803d; }   .hz-Low-none { background: #e5e7eb; color: #4b5563; }
 
   @media (max-width: 800px) {
     main { grid-template-columns: 1fr; padding: 1rem; }
@@ -125,6 +136,10 @@
         <button data-type="Supply">Supplies</button>
       </div>
       <input id="search" type="search" placeholder="Search name, vendor, catalog #, CAS…">
+      <select id="hazard" aria-label="Filter by hazard">
+        <option value="">Any hazard</option>
+        <option value="*">Hazardous only</option>
+      </select>
       <label class="chk"><input type="checkbox" id="lowOnly"> Needs attention</label>
       <span id="shelfChip"><span></span><button title="Show all shelves">×</button></span>
     </div>
@@ -164,7 +179,11 @@ const SHELVES = [
 
 // ── State ───────────────────────────────────────────────────────────────────
 let ITEMS = [], ORDERS = [];
-const view = { type: '', q: '', lowOnly: false, shelf: '', sortKey: 'ID', sortDir: 1 };
+const view = { type: '', q: '', lowOnly: false, shelf: '', hazard: '', sortKey: 'ID', sortDir: 1 };
+// GHS hazard words used in the Hazards column, with the short code shown in the table
+const HAZARDS = { 'Flammable': 'FLAM', 'Oxidizer': 'OXID', 'Explosive': 'EXPL', 'Compressed gas': 'GAS', 'Corrosive': 'CORR',
+                  'Toxic': 'TOXIC', 'Irritant': 'IRR', 'Health hazard': 'HEALTH', 'Environmental': 'ENV' };
+const safeUrl = u => /^https:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '';
 const today = new Date().toISOString().slice(0, 10);
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -194,11 +213,14 @@ async function load() {
         r._needed = r._order?.['Status'] === 'Needed';
         r._onOrder = r._order?.['Status'] === 'Ordered';
         r._attention = r._low || r._expired || r._needed;
+        r._haz = String(r['Hazards'] || '').split(',').map(h => h.trim()).filter(h => h && h !== 'Low / none');
         r._status = (r._expired ? 8 : 0) + (r._needed ? 4 : 0) + (r._low ? 2 : 0) + (r._onOrder ? 1 : 0);
         return r;
       });
     document.getElementById('app').hidden = false;
     buildShelves();
+    document.getElementById('hazard').insertAdjacentHTML('beforeend',
+      Object.keys(HAZARDS).filter(h => ITEMS.some(i => i._haz.includes(h))).map(h => `<option>${esc(h)}</option>`).join(''));
     render();
   } catch (e) {
     const box = document.getElementById('error');
@@ -274,7 +296,8 @@ function render() {
     (!view.type || i['Type'] === view.type) &&
     (!view.shelf || i['Location'] === view.shelf) &&
     (!view.lowOnly || i._attention || i._onOrder) &&
-    (!q || ['ID','Item name','Vendor','Catalog #','CAS #','Notes'].some(k => String(i[k]).toLowerCase().includes(q))));
+    (!view.hazard || (view.hazard === '*' ? i._haz.length > 0 : i._haz.includes(view.hazard))) &&
+    (!q || ['ID','Item name','Vendor','Catalog #','CAS #','Notes','Hazards'].some(k => String(i[k]).toLowerCase().includes(q))));
 
   // sort
   const k = view.sortKey;
@@ -292,7 +315,7 @@ function render() {
   document.getElementById('rows').innerHTML = rows.map(i => `
     <tr data-id="${esc(i['ID'])}">
       <td class="id">${esc(i['ID'])}</td>
-      <td>${esc(i['Item name'])}<div class="type">${esc(i['Type'])}${i['Catalog #'] ? ' · ' + esc(i['Catalog #']) : ''}</div><div class="show-sm">${badges(i)}</div></td>
+      <td>${esc(i['Item name'])}<div class="type">${esc(i['Type'])}${i['Catalog #'] ? ' · ' + esc(i['Catalog #']) : ''}</div>${hazChips(i)}<div class="show-sm">${badges(i)}</div></td>
       <td class="hide-sm">${esc(i['Vendor'])}</td>
       <td class="num">${esc(i['Amount'])} <span class="type">${esc(i['Units'])}</span></td>
       <td>${esc(String(i['Location']).replace('Shelf ', ''))}</td>
@@ -303,6 +326,13 @@ function render() {
   const chip = document.getElementById('shelfChip');
   chip.style.display = view.shelf ? 'inline-flex' : 'none';
   chip.querySelector('span').textContent = view.shelf;
+}
+
+function hzClass(h) { return 'hz-' + h.replace(/[^A-Za-z]+/g, '-').replace(/-$/, ''); }
+function hazChips(i, big) {
+  if (big && !i._haz.length && String(i['Hazards'] || '').trim())
+    return `<span class="hz big hz-Low-none">Low / none</span>`;
+  return i._haz.map(h => `<span class="hz ${big ? 'big ' : ''}${hzClass(h)}" title="${esc(h)}">${esc(big ? h : (HAZARDS[h] || h))}</span>`).join('');
 }
 
 function badges(i) {
@@ -321,7 +351,8 @@ function openDetail(id) {
     ['Amount', `${i['Amount']} ${i['Units']}`], ['Reorder at', i['Reorder at']], ['Location', i['Location']],
     ['Expiration date', i['Expiration date']], ['Notes', i['Notes']], ['Last updated', i['Last updated']],
   ].filter(([, v]) => String(v ?? '').trim() !== '');
-  const url = String(i['Product URL'] || '').trim();
+  const url = safeUrl(i['Product URL']);
+  const safety = safeUrl(i['Safety info']);
   const subject = `Reorder request: ${i['Item name']} (${i['ID']})`;
   const body = [
     `Please reorder:`, ``,
@@ -338,10 +369,14 @@ function openDetail(id) {
     <h3>${esc(i['Item name'])}</h3>
     <div>${badges(i)}</div>
     ${orderNote(i)}
+    ${String(i['Hazards'] || '').trim() ? `<div style="margin:.2rem 0 .8rem">${hazChips(i, true)}</div>` : ''}
     <dl>${fields.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}
       ${url ? `<dt>Product page</dt><dd><a href="${esc(url)}" target="_blank" rel="noopener">Open ↗</a></dd>` : ''}</dl>
-    ${i._order ? '' : `<a class="btn ${i._low ? 'warn' : ''}" href="${esc(mailto)}">Email reorder request</a>
-    <p class="small">Or send Claude a photo and say it's needed, so the request is tracked in the Orders sheet.</p>`}`;
+    <div class="actions">
+      ${safety ? `<a class="btn ghost" href="${esc(safety)}" target="_blank" rel="noopener">Safety info &amp; SDS (PubChem) ↗</a>` : ''}
+      ${i._order ? '' : `<a class="btn ${i._low ? 'warn' : ''}" href="${esc(mailto)}">Email reorder request</a>`}
+    </div>
+    ${i._order ? '' : `<p class="small">Or send Claude a photo and say it's needed, so the request is tracked in the Orders sheet.</p>`}`;
   d.querySelector('.close').onclick = closeDetail;
   d.classList.add('open');
   d.setAttribute('aria-hidden', 'false');
@@ -371,6 +406,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
 });
 document.getElementById('search').oninput = e => { view.q = e.target.value; render(); };
 document.getElementById('lowOnly').onchange = e => { view.lowOnly = e.target.checked; render(); };
+document.getElementById('hazard').onchange = e => { view.hazard = e.target.value; render(); };
 document.querySelector('#shelfChip button').onclick = () => { view.shelf = ''; render(); };
 document.querySelectorAll('th').forEach(th => th.onclick = () => {
   view.sortDir = view.sortKey === th.dataset.key ? -view.sortDir : (th.dataset.key === '_status' ? -1 : 1);

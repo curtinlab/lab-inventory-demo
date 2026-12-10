@@ -17,6 +17,12 @@ Rules for editing the spreadsheet are on its **Read me** sheet:
 - Dates are written as `YYYY-MM-DD`.
 - An item is **low** when Amount is at or below Reorder at.
 
+## Hazards and safety info
+
+The Inventory sheet's **Hazards** column lists GHS hazard words, such as Flammable, Corrosive or Toxic. The **Safety info** column links to the chemical's Safety & Hazards page on PubChem, which links on to supplier SDSs.
+
+On the site, hazards show as colored chips. The list can be filtered by hazard, and each item's detail panel has a **Safety info & SDS** button. When Claude scans in a chemical, it fills in both columns.
+
 ## Scanning items in with Claude
 
 `CLAUDE.md` tells Claude Code how to handle a photo of a product. Send the photo from a Claude Code session that's connected to this repo, for example on your phone. Claude reads the label, finds the item, and asks what you want to do:

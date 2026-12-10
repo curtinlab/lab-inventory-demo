@@ -24,7 +24,7 @@ If the label can't be read, say so and ask for a closer photo. Don't guess catal
 
 | Action | Inventory sheet | Orders sheet |
 |---|---|---|
-| **Scan in a new item** | Add a row. Use the next ID (`C-###` for chemicals, `S-###` for supplies), the amount, units, shelf and Reorder at (ask, or suggest a sensible number). Set Last updated to today. | none |
+| **Scan in a new item** | Add a row. Use the next ID (`C-###` for chemicals, `S-###` for supplies), the amount, units, shelf and Reorder at (ask, or suggest a sensible number). Fill in **Hazards** and **Safety info** (see below). Set Last updated to today. | none |
 | **Update the count** | Set Amount and Last updated. If Amount is now at or below Reorder at, ask: *"That's now low. Flag it as needed?"* | Add a Needed row if they say yes |
 | **Flag as needed** | none | Add a row: next `O-###` ID, Item ID, name, vendor, catalog #, optional Qty, Status `Needed`, Requested by, Date requested = today |
 | **Mark ordered** | none | Set Status to `Ordered` and Date ordered to today |
@@ -32,6 +32,21 @@ If the label can't be read, say so and ask for a closer photo. Don't guess catal
 | **Cancel an order** | none | Set Status to `Cancelled` |
 
 Don't add a second open order for an item that already has one marked Needed or Ordered. Tell the person it's already flagged.
+
+## Hazards and safety info
+
+Fill these in for every chemical you scan in, and for any supply that is itself hazardous, such as an aerosol can.
+
+- **Hazards:** comma-separated words from this list only: `Flammable`, `Oxidizer`, `Explosive`, `Compressed gas`, `Corrosive`, `Toxic`, `Irritant`, `Health hazard`, `Environmental`. Use `Low / none` when nothing applies.
+  - **Use the pictograms on the label in the photo** when you can see them. They match the product as sold, which is what matters.
+  - Otherwise use the supplier's SDS, or PubChem's GHS section.
+  - **PubChem combines many suppliers' classifications and tends to over-list.** For example, hydrochloric acid picks up "Compressed gas" from hydrogen chloride gas. Use your judgment for the actual product, and say which source you used.
+- **Safety info:** a PubChem link.
+  - Look up the compound ID (CID) from the CAS # with `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/<CAS>/cids/TXT`.
+  - Then link `https://pubchem.ncbi.nlm.nih.gov/compound/<CID>#section=Safety-and-Hazards`.
+  - If there's no CAS or no match, try the plain chemical name. If that fails too, use `https://pubchem.ncbi.nlm.nih.gov/#query=<name>`.
+  - Leave it blank for ordinary supplies.
+- **Mention storage conflicts.** If the item is an oxidizer going onto a shelf with flammables, or the reverse, tell the person before you write the row.
 
 ## Editing the spreadsheet
 
