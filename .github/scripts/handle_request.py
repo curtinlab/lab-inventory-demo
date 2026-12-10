@@ -7,8 +7,8 @@ The body may carry "Qty: 2" and "Notes: ..." lines.
 
   lab member, known item, no open order -> add an Orders row (Needed), push the spreadsheet,
                                            make this issue the order's issue ([O-###] title,
-                                           labels, assigned to the orderer) and @mention them
-                                           in a comment, so they get the full details by email
+                                           labels) with a body that @mentions the orderer,
+                                           so they get one email with the full details
   item already has an open order        -> comment with a link to it and close
   not a lab member                      -> comment and close (the repo is public)
   no item ID / unknown item             -> comment and leave open for a person to sort out
@@ -127,14 +127,12 @@ def main():
         return 1
     print(f"Added {order['Order ID']} for {item_id}")
 
-    # Make this issue the order's issue, then tell the orderer. The opener doesn't get emailed about
-    # their own issue, and editing a body sends no email, so the @mention goes in a comment.
-    # (Not a full sync: GitHub's issue list can lag a few seconds behind the relabel, and a sync that
-    # missed this issue would open a duplicate. The next push's sync picks it up normally.)
+    # Make this issue the order's issue. The new body @mentions the orderer, and GitHub emails them
+    # once, with the full details. It isn't assigned and gets no extra comment, because each of those
+    # sends another email. (Not a full sync: GitHub's issue list can lag a few seconds behind the
+    # relabel, and a sync that missed this issue would open a duplicate.)
     body = so.body_for(order, item, site, assignee)
-    gh.update(n, title=so.title_for(order), labels=['order', 'needed'], body=body,
-              **({'assignees': [assignee]} if assignee else {}))
-    gh.comment(n, body)
+    gh.update(n, title=so.title_for(order), labels=['order', 'needed'], body=body)
     print(f'Issue #{n} is now {so.title_for(order)}')
     return 0
 

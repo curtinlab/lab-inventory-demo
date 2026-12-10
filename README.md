@@ -48,8 +48,8 @@ Each item's detail panel has a **Request reorder** button. It opens a new GitHub
 
 The Action in `.github/workflows/order-requests.yml` then:
 - adds a Needed row to the Orders sheet and pushes it
-- renames the issue to `[O-###] …`, labels it, and assigns it to the orderer
-- @mentions the orderer, so they get the same detailed email as any other order
+- renames the issue to `[O-###] …` and labels it
+- rewrites its text to @mention the orderer, so they get one email with the same details as any other order. It isn't assigned, because that would send a second email.
 
 From there, it works like any other order.
 
