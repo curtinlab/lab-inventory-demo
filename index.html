@@ -21,6 +21,9 @@
   header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1.5rem;
            padding: 1rem 1.5rem; background: var(--accent); color: #fff; }
   header h1 { margin: 0; font-size: 1.35rem; font-weight: 650; }
+  #refresh { margin-left: .4rem; padding: 0 .45rem; font-size: 1.1rem; line-height: 1.5; color: #fff; background: rgba(255,255,255,.15);
+             border: 1px solid rgba(255,255,255,.35); border-radius: 6px; cursor: pointer; vertical-align: 2px; }
+  #refresh:hover { background: rgba(255,255,255,.28); }
   #summary { font-size: .95rem; opacity: .95; }
   #summary b { font-weight: 650; }
   #updated { font-size: .8rem; opacity: .75; display: block; text-align: right; }
@@ -134,7 +137,7 @@
 </head>
 <body>
 <header>
-  <h1>Lab Inventory</h1>
+  <h1>Lab Inventory <button id="refresh" title="Refresh: get the latest page and data" aria-label="Refresh">↻</button></h1>
   <div>
     <div id="summary">Loading…</div>
     <span id="updated"></span>
@@ -212,6 +215,7 @@ const SHELVES = [
 
 // ── State ───────────────────────────────────────────────────────────────────
 let ITEMS = [], ORDERS = [];
+let loaded = false, lastLoad = 0;
 const view = { type: '', q: '', lowOnly: false, shelf: '', hazard: '', found: '', sortKey: 'ID', sortDir: 1 };
 // GHS hazard words used in the Hazards column, with the short code shown in the table
 const HAZARDS = { 'Flammable': 'FLAM', 'Oxidizer': 'OXID', 'Explosive': 'EXPL', 'Compressed gas': 'GAS', 'Corrosive': 'CORR',
@@ -250,13 +254,28 @@ async function load() {
         r._status = (r._expired ? 8 : 0) + (r._needed ? 4 : 0) + (r._low ? 2 : 0) + (r._onOrder ? 1 : 0);
         return r;
       });
-    document.getElementById('app').hidden = false;
-    buildShelves();
-    document.getElementById('hazard').insertAdjacentHTML('beforeend',
+    lastLoad = Date.now();
+    const sel = document.getElementById('hazard');
+    sel.querySelectorAll('option:not([value])').forEach(o => o.remove());   // hazard options come from the data
+    sel.insertAdjacentHTML('beforeend',
       Object.keys(HAZARDS).filter(h => ITEMS.some(i => i._haz.includes(h))).map(h => `<option>${esc(h)}</option>`).join(''));
-    render();
-    followLink();
+    if (!loaded) {
+      loaded = true;
+      document.getElementById('app').hidden = false;
+      buildShelves();
+      render();
+      followLink();
+    } else {
+      // a refresh: keep the person's filters and any open details, just show the new data
+      sel.value = view.hazard;
+      if (sel.value !== view.hazard) { view.hazard = ''; sel.value = ''; }
+      render();
+      const open = document.getElementById('detail').classList.contains('open');
+      const id = new URLSearchParams(location.search).get('item');
+      if (open && id) openDetail(id);
+    }
   } catch (e) {
+    if (loaded) return;   // a background refresh failed (e.g. offline): keep showing what we have
     const box = document.getElementById('error');
     box.style.display = 'block';
     box.innerHTML = `<b>Couldn't load the inventory.</b><br>${esc(e.message)}` +
@@ -530,6 +549,15 @@ document.querySelectorAll('th').forEach(th => th.onclick = () => {
 document.getElementById('rows').onclick = e => { const tr = e.target.closest('tr'); if (tr) openDetail(tr.dataset.id); };
 document.getElementById('scrim').onclick = closeDetail;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
+
+// A phone home-screen app is frozen, not reloaded, when you leave it, so fetch
+// the data again whenever it comes back after more than 30 seconds away.
+document.addEventListener('visibilitychange', () => {
+  if (loaded && document.visibilityState === 'visible' && Date.now() - lastLoad > 30000) load();
+});
+window.addEventListener('pageshow', e => { if (loaded && e.persisted) load(); });
+// The button reloads the whole page, so it also picks up changes to the site itself.
+document.getElementById('refresh').onclick = () => location.reload();
 
 load();
 </script>
