@@ -1,0 +1,60 @@
+name: Request a new chemical
+description: Ask for a chemical the lab doesn't stock yet. (To reorder something already in the inventory, use its Request reorder button on the site.)
+title: "New chemical: "
+labels: ["new-item"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Request a chemical the lab doesn't have yet.** Fill in what you know, then click **Create**. Within about a minute it's added to the Orders sheet, and the person who orders gets an email.
+
+        **Tips:**
+        - **Link the exact product if you can.** If you're not sure which one, link a close example and say in the notes what matters, such as grade, purity, size or solvent.
+        - **Check the inventory site first.** If it's already there, use that item's **Request reorder** button instead.
+  - type: input
+    id: name
+    attributes:
+      label: Chemical name
+      description: Include grade or concentration if it matters.
+      placeholder: e.g. Methanol, HPLC grade
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Link to the product (or a close example)
+      description: A vendor page, such as Sigma, Fisher or VWR.
+      placeholder: https://www.sigmaaldrich.com/...
+    validations:
+      required: true
+  - type: input
+    id: vendor
+    attributes:
+      label: Vendor
+      placeholder: e.g. Sigma-Aldrich
+  - type: input
+    id: catalog
+    attributes:
+      label: Catalog #
+      placeholder: e.g. 34860-1L-R
+  - type: input
+    id: cas
+    attributes:
+      label: CAS #
+      description: Helps the orderer get the right compound. It's usually on the product page.
+      placeholder: e.g. 67-56-1
+  - type: input
+    id: size
+    attributes:
+      label: Size of each unit
+      placeholder: e.g. 1 L bottle, 500 g
+  - type: input
+    id: qty
+    attributes:
+      label: How many units
+      placeholder: e.g. 2
+  - type: textarea
+    id: notes
+    attributes:
+      label: What it's for, and anything else the orderer should know
+      description: For example the project, how soon you need it, or acceptable substitutes.

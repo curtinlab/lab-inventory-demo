@@ -66,6 +66,22 @@ From there, it works like any other order.
 
 **Who can use it:** you need to be signed in to GitHub as a member of the organization or a collaborator on the repo. Requests from anyone else get a reply and are closed. A request for an item that already has an open order is closed with a link to that order. For people without GitHub, the panel also has an **email a request** link.
 
+### Requesting something new
+
+For things the lab doesn't stock yet, the list has **+ New chemical** and **+ New supply** buttons. Each opens a GitHub form, from `.github/ISSUE_TEMPLATE/`, that asks for:
+- the name
+- a link to the product, or a close example (required)
+- vendor, catalog #, CAS # for chemicals, and size and quantity
+- what it's for
+
+The same Action adds it to the Orders sheet with no Item ID. Its Notes start with "New chemical." or "New supply.", and the **Link** column holds the product page. The orderer gets the usual email, and **N open requests** on the site lists them.
+
+When it arrives, scan it in with Claude. Claude creates the inventory item and marks the request Received.
+
+The Action also handles two cases:
+- **A duplicate of an open request** is closed with a link to the earlier request.
+- **A catalog # that's already in the inventory** is closed with a link to that item, to use its Request reorder button.
+
 ### Replying to the order email
 
 The orderer can update an order by replying to its email. The reply must start with one of these words:

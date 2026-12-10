@@ -100,6 +100,14 @@
   #detail dd { margin: 0; word-break: break-word; }
   .btn { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; padding: .55rem 1rem; border-radius: 8px; font-weight: 600; }
   .btn.warn { background: var(--low); }
+  #newreq { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; padding: .55rem .7rem; margin-bottom: .8rem;
+            background: #f4f1fd; border: 1px solid #ddd3fb; border-radius: 8px; font-size: .9rem; }
+  #newreq .lead { color: #4c1d95; font-weight: 600; margin-right: auto; }
+  #newreq a { font-size: .85rem; font-weight: 600; text-decoration: none; color: #fff; background: #6d28d9; border-radius: 6px; padding: .3rem .65rem; }
+  #newreq button { font: inherit; font-size: .85rem; border: 0; background: none; color: #4c1d95; cursor: pointer; text-decoration: underline; padding: .2rem; }
+  #reqList { flex-basis: 100%; margin: .2rem 0 0; padding: 0; list-style: none; }
+  #reqList li { padding: .35rem 0; border-top: 1px solid #e6ddfc; }
+  #reqList .type { margin-left: .3rem; }
   .btn.ghost { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
   .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
   #hazard { padding: .4rem .5rem; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff; }
@@ -146,6 +154,13 @@
   </section>
 
   <section id="list" class="card">
+    <div id="newreq">
+      <span class="lead">Need something the lab doesn't have?</span>
+      <a id="newChem" target="_blank" rel="noopener">+ New chemical</a>
+      <a id="newSupply" target="_blank" rel="noopener">+ New supply</a>
+      <button id="reqToggle" hidden></button>
+      <ul id="reqList" hidden></ul>
+    </div>
     <div class="list-head">
       <div class="tabs" role="tablist">
         <button data-type="" class="on">All</button>
@@ -295,6 +310,8 @@ function render() {
   const latest = ITEMS.map(i => String(i['Last updated'] || '')).sort().pop();
   document.getElementById('updated').textContent = latest ? `Data updated ${latest}` : '';
 
+  renderRequests();
+
   // shelf bands
   for (const s of SHELVES) {
     const on = ITEMS.filter(i => i['Location'] === s.name);
@@ -419,6 +436,26 @@ function orderNote(i) {
   return `<div class="order-note"><b>${esc(o['Order ID'])}</b> · ${when}` +
          `${o['Qty'] ? ` · qty ${esc(o['Qty'])}` : ''}${o['Notes'] ? `<br><span class="type">${esc(o['Notes'])}</span>` : ''}</div>`;
 }
+// ── Requests for new items (Orders rows with no Item ID) ─────────────────────
+// The buttons open GitHub issue forms (.github/ISSUE_TEMPLATE/); an Action adds them to the Orders sheet.
+function renderRequests() {
+  const form = t => `https://github.com/${GITHUB_REPO}/issues/new?template=${t}`;
+  document.getElementById('newChem').href = form('new-chemical.yml');
+  document.getElementById('newSupply').href = form('new-supply.yml');
+  const open = ORDERS.filter(o => !String(o['Item ID'] || '').trim() && ['Needed', 'Ordered'].includes(String(o['Status']).trim()));
+  const btn = document.getElementById('reqToggle'), list = document.getElementById('reqList');
+  btn.hidden = !open.length;
+  if (!open.length) { list.hidden = true; return; }
+  btn.textContent = `${open.length} open request${open.length > 1 ? 's' : ''} ${list.hidden ? '▾' : '▴'}`;
+  btn.onclick = () => { list.hidden = !list.hidden; renderRequests(); };
+  list.innerHTML = open.map(o => {
+    const link = safeUrl(o['Link']);
+    const status = o['Status'] === 'Ordered' ? '<span class="badge ord">ON ORDER</span>' : '<span class="badge need">NEEDED</span>';
+    return `<li>${status} <b>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener" style="all:revert">${esc(o['Item name'])}</a>` : esc(o['Item name'])}</b>
+      <span class="type">${esc(o['Order ID'])}${o['Qty'] ? ' · qty ' + esc(o['Qty']) : ''} · ${esc(o['Requested by'] || '')} ${esc(o['Date requested'] || '')}</span></li>`;
+  }).join('');
+}
+
 // ── Links to an item or shelf: ?item=C-016, ?shelf=2 ─────────────────────────
 // Claude's answers to "where is X?" link here. The item's shelf glows on the photo,
 // the list narrows to that shelf, and a banner says where it is and how much there is.

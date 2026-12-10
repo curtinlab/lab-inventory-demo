@@ -30,7 +30,7 @@ Most requests are a photo of a product taken on a phone, often with no text or v
 1. **Read the label.** Pick out the item name, vendor, catalog #, CAS # (for chemicals) and size.
 2. **Look it up in the Inventory sheet.** Match on catalog # first, then on name. Also check **Orders** for an open order on that item (Status Needed or Ordered).
 3. **Ask one short question** that offers only the choices that make sense:
-   - **Not in inventory:** *Scan it in as a new item?*
+   - **Not in inventory:** *Scan it in as a new item?* First check **Orders** for an open new-item request, which has no Item ID, matching the name or catalog #. If there is one, this is probably that delivery. Say so, and offer *Scan it in and mark the request received*.
    - **In inventory:** *Update the count* · *Flag it as needed* · *Something else*
    - **In inventory, with an order marked Ordered:** offer *Mark it received* first. This is usually a delivery arriving.
    - **In inventory, with an order marked Needed:** also offer *Mark it ordered*.
@@ -43,14 +43,21 @@ If the label can't be read, say so and ask for a closer photo. Don't guess catal
 
 | Action | Inventory sheet | Orders sheet |
 |---|---|---|
-| **Scan in a new item** | Add a row. Use the next ID (`C-###` for chemicals, `S-###` for supplies), the amount, units, shelf and Reorder at (ask, or suggest a sensible number). Fill in **Hazards** and **Safety info** (see below). Set Last updated to today. | none |
+| **Scan in a new item** | Add a row. Use the next ID (`C-###` for chemicals, `S-###` for supplies), the amount, units, shelf and Reorder at (ask, or suggest a sensible number). Fill in **Hazards** and **Safety info** (see below). Set Last updated to today. | If it fills a new-item request: set that order's Item ID to the new ID, Status `Received` and Date received to today. Do it in the same commit. |
 | **Update the count** | Set Amount and Last updated. If Amount is now at or below Reorder at, ask: *"That's now low. Flag it as needed?"* | Add a Needed row if they say yes |
 | **Flag as needed** | none | Add a row: next `O-###` ID, Item ID, name, vendor, catalog #, optional Qty, Status `Needed`, Requested by, Date requested = today |
+| **Request something new** (not in inventory, and they want it ordered, not scanned in) | none | Add a row with **no Item ID**. Notes start `New chemical.` or `New supply.`, then CAS #, size and purpose. Put a product link in **Link**: ask for one, or find the vendor page from the label. Status `Needed`. |
 | **Mark ordered** | none | Set Status to `Ordered` and Date ordered to today |
 | **Mark received** | Add what arrived to Amount and set Last updated | Set Status to `Received` and Date received to today |
 | **Cancel an order** | none | Set Status to `Cancelled` |
 
-Don't add a second open order for an item that already has one marked Needed or Ordered. Tell the person it's already flagged.
+Don't add a second open order for an item that already has one marked Needed or Ordered. That includes a new-item request with the same name or catalog #. Tell the person it's already flagged.
+
+People can also request things from the site:
+- an item's **Request reorder** button
+- the **+ New chemical** and **+ New supply** forms
+
+Each opens a GitHub issue, and an Action adds the Orders row. Those rows look just like yours.
 
 ## Hazards and safety info
 
@@ -89,8 +96,6 @@ Git can't merge two versions of an xlsx file, so always work from the latest cop
    - Run `git fetch origin && git reset --hard origin/main`. This throws away only your just-made commit.
    - Redo the same edit on the fresh copy, then commit and push again.
 5. **If you can't push to `main` from this session,** for example because the session is limited to its own branch, tell the person. Don't open a pull request unless they ask for one.
-
-Orders can also start from the site's **Request reorder** button. That opens a `Reorder:` GitHub issue, and an Action adds the Orders row. Those rows look just like yours. Treat them the same, including when checking for an open order before flagging.
 
 When the push succeeds, tell the person:
 - the site will show the change in a minute or two

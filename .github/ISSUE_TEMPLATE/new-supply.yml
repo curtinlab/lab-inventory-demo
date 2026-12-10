@@ -1,0 +1,54 @@
+name: Request a new supply
+description: Ask for a supply or consumable the lab doesn't stock yet. (To reorder something already in the inventory, use its Request reorder button on the site.)
+title: "New supply: "
+labels: ["new-item"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Request a supply the lab doesn't have yet**, such as tubes, tips, filters, gloves or small equipment. Fill in what you know, then click **Create**. Within about a minute it's added to the Orders sheet, and the person who orders gets an email.
+
+        **Tips:**
+        - **Link the exact product if you can.** If you're not sure which one, link a close example and say in the notes what matters, such as size, material, sterile or not, or compatibility.
+        - **Check the inventory site first.** If it's already there, use that item's **Request reorder** button instead.
+  - type: input
+    id: name
+    attributes:
+      label: Item name
+      description: Include size, material or sterility if it matters.
+      placeholder: e.g. Syringe filter, PES, 0.45 um, 25 mm, sterile
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Link to the product (or a close example)
+      description: A vendor page, such as Fisher, VWR or Thermo.
+      placeholder: https://www.fishersci.com/...
+    validations:
+      required: true
+  - type: input
+    id: vendor
+    attributes:
+      label: Vendor
+      placeholder: e.g. Fisher Scientific
+  - type: input
+    id: catalog
+    attributes:
+      label: Catalog #
+      placeholder: e.g. 09-720-004
+  - type: input
+    id: size
+    attributes:
+      label: Pack size
+      placeholder: e.g. case of 100
+  - type: input
+    id: qty
+    attributes:
+      label: How many packs
+      placeholder: e.g. 1
+  - type: textarea
+    id: notes
+    attributes:
+      label: What it's for, and anything else the orderer should know
+      description: For example the project, how soon you need it, or acceptable substitutes.

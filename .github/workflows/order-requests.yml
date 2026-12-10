@@ -1,5 +1,6 @@
-# When someone uses the site's "Request reorder" button, GitHub opens a "Reorder: ..." issue.
-# This adds it to the Orders sheet as Needed, pushes it, and turns the issue into the order's issue.
+# Requests from the inventory site: an item's "Request reorder" button (a "Reorder: ..." issue), or the
+# "Request a new chemical / supply" forms (issues labelled new-item). This adds the request to the Orders
+# sheet as Needed, pushes it, and turns the issue into the order's issue.
 name: Order requests from the site
 
 on:
@@ -16,7 +17,9 @@ concurrency:
 
 jobs:
   request:
-    if: startsWith(github.event.issue.title, 'Reorder:') && !contains(github.event.issue.labels.*.name, 'order')
+    if: >-
+      (startsWith(github.event.issue.title, 'Reorder:') || contains(github.event.issue.labels.*.name, 'new-item')) &&
+      !contains(github.event.issue.labels.*.name, 'order')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,5 +37,6 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           ISSUE_TITLE: ${{ github.event.issue.title }}
           ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
           ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
           AUTHOR_ASSOCIATION: ${{ github.event.issue.author_association }}

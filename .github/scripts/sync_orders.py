@@ -109,7 +109,8 @@ def body_for(o, item, site_url, assignee):
         if item.get('Reorder at'):
             stock += f" (reorder at {item['Reorder at']})"
     rows = [
-        ('Item', f"{o.get('Item name', '')} ({o.get('Item ID', '')})"),
+        ('Item', f"{o.get('Item name', '')} ({o['Item ID']})" if o.get('Item ID')
+                 else f"{o.get('Item name', '')} (**new item**, not in the inventory yet)"),
         ('Vendor', o.get('Vendor') or item.get('Vendor') or 'not recorded'),
         ('Catalog #', o.get('Catalog #') or item.get('Catalog #') or 'not recorded'),
         ('Qty to order', o.get('Qty') or 'not specified: your call'),
@@ -117,7 +118,7 @@ def body_for(o, item, site_url, assignee):
         ('Shelf', item.get('Location')),
         ('Requested by', ' on '.join(x for x in [o.get('Requested by'), o.get('Date requested')] if x)),
         ('Notes', o.get('Notes')),
-        ('Product page', item.get('Product URL')),
+        ('Product page', o.get('Link') or item.get('Product URL')),
     ]
     table = '\n'.join(f'| {k} | {v} |' for k, v in rows if v)
     who = f'@{assignee}, ' if assignee else ''
