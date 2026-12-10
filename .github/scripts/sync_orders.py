@@ -2,12 +2,13 @@
 """
 Keep one GitHub issue per row of the Orders sheet, so the person who orders gets emailed.
 
-  Needed     -> issue open, label "needed", assigned to the orderer  (GitHub emails them)
+  Needed     -> issue open, label "needed", assigned to the orderer and @mentioned in the body,
+                so GitHub emails them the full order details and reply instructions
   Ordered    -> same issue relabelled "ordered", with a comment
   Received   -> issue commented and closed
   Cancelled  -> issue commented and closed
 
-The spreadsheet is the only source of truth: this script reads it and never writes to it.
+This script only reads the spreadsheet. (Email replies are handled by handle_reply.py.)
 Issues are matched to orders by the "[O-###]" at the start of the issue title.
 
 Environment: GITHUB_TOKEN, GITHUB_REPOSITORY (owner/name), ORDER_ASSIGNEE (GitHub username),
@@ -66,47 +67,78 @@ class GitHub:
         return self.call('POST', f'/issues/{number}/comments', {'body': text})
 
 
-# ── Read the Orders sheet ─────────────────────────────────────────────────────
-def read_orders(path):
+# ── Read the spreadsheet ──────────────────────────────────────────────────────
+def _clean(v):
+    if v is None:
+        return ''
+    if isinstance(v, float) and v == int(v):
+        v = int(v)
+    return str(v).strip()
+
+
+def read_sheet(path, name):
     wb = openpyxl.load_workbook(path, data_only=True)
-    if 'Orders' not in wb.sheetnames:
+    if name not in wb.sheetnames:
         return []
-    rows = list(wb['Orders'].iter_rows(values_only=True))
+    rows = list(wb[name].iter_rows(values_only=True))
     if not rows:
         return []
     head = [str(h).strip() if h else '' for h in rows[0]]
-    out = []
-    for r in rows[1:]:
-        o = {h: ('' if v is None else str(v).strip()) for h, v in zip(head, r) if h}
-        if re.fullmatch(r'O-\d+', o.get('Order ID', '')):
-            if o.get('Qty', '').endswith('.0'):
-                o['Qty'] = o['Qty'][:-2]
-            out.append(o)
-    return out
+    return [{h: _clean(v) for h, v in zip(head, r) if h} for r in rows[1:]]
 
 
+def read_orders(path):
+    return [o for o in read_sheet(path, 'Orders') if re.fullmatch(r'O-\d+', o.get('Order ID', ''))]
+
+
+def read_inventory(path):
+    return {r['ID']: r for r in read_sheet(path, 'Inventory') if r.get('ID')}
+
+
+# ── Issue text ────────────────────────────────────────────────────────────────
 def title_for(o):
     state = {'Needed': 'needed', 'Ordered': 'on order', 'Received': 'received', 'Cancelled': 'cancelled'}
     return f"[{o['Order ID']}] {o.get('Item name') or o.get('Item ID')}: {state.get(o['Status'], o['Status'].lower())}"
 
 
-def body_for(o, site_url):
-    rows = [('Item', f"{o.get('Item name', '')} ({o.get('Item ID', '')})"),
-            ('Vendor', o.get('Vendor')), ('Catalog #', o.get('Catalog #')), ('Qty', o.get('Qty')),
-            ('Requested by', o.get('Requested by')), ('Date requested', o.get('Date requested')),
-            ('Notes', o.get('Notes'))]
+def body_for(o, item, site_url, assignee):
+    item = item or {}
+    stock = ''
+    if item.get('Amount'):
+        stock = f"{item['Amount']} {item.get('Units', '')}".strip()
+        if item.get('Reorder at'):
+            stock += f" (reorder at {item['Reorder at']})"
+    rows = [
+        ('Item', f"{o.get('Item name', '')} ({o.get('Item ID', '')})"),
+        ('Vendor', o.get('Vendor') or item.get('Vendor') or 'not recorded'),
+        ('Catalog #', o.get('Catalog #') or item.get('Catalog #') or 'not recorded'),
+        ('Qty to order', o.get('Qty') or 'not specified: your call'),
+        ('In stock now', stock),
+        ('Shelf', item.get('Location')),
+        ('Requested by', ' on '.join(x for x in [o.get('Requested by'), o.get('Date requested')] if x)),
+        ('Notes', o.get('Notes')),
+        ('Product page', item.get('Product URL')),
+    ]
     table = '\n'.join(f'| {k} | {v} |' for k, v in rows if v)
-    lines = [f"**{o.get('Item name', '')}** has been flagged as needed.", '',
-             '| | |', '|---|---|', table, '']
+    who = f'@{assignee}, ' if assignee else ''
+    lines = [
+        f"{who}please order **{o.get('Item name', '')}**.", '',
+        '| | |', '|---|---|', table, '',
+        '### Reply to this email to update the order',
+        'Put one of these words at the start of your reply:',
+        '- **`ordered`**: marks it as ordered. Anything after the word is saved as a note, '
+        'e.g. `ordered PO 4471, arriving Friday`.',
+        '- **`cancel`**: cancels the request.', '',
+        'When it arrives, scan it in with Claude so the stock count goes up and this issue closes.',
+    ]
     if site_url:
-        lines.append(f'Inventory site: {site_url}')
-    lines.append(f"To update it, tell Claude something like *\"mark {o['Order ID']} as ordered\"*. "
-                 'This issue follows the Orders sheet automatically.')
+        lines += ['', f'Inventory site: {site_url}']
     return '\n'.join(lines)
 
 
 # ── Sync ──────────────────────────────────────────────────────────────────────
-def sync(gh, orders, assignee, site_url=''):
+def sync(gh, orders, assignee, site_url='', inventory=None):
+    inventory = inventory or {}
     for name, color in LABELS.items():
         gh.ensure_label(name, color)
     by_id = {}
@@ -120,14 +152,15 @@ def sync(gh, orders, assignee, site_url=''):
         oid, status = o['Order ID'], o.get('Status', '')
         issue = by_id.get(oid)
         labels = {l['name'] for l in issue['labels']} if issue else set()
+        body = body_for(o, inventory.get(o.get('Item ID')), site_url, assignee)
 
         if status in ('Needed', 'Ordered'):
             want = ['order', 'needed' if status == 'Needed' else 'ordered']
             if not issue:
-                new = gh.create(title_for(o), body_for(o, site_url), want, assignee)
+                new = gh.create(title_for(o), body, want, assignee)
                 log.append(f'{oid}: opened issue #{new["number"]} ({status})')
                 if status == 'Ordered':
-                    gh.comment(new['number'], f"Marked as ordered on {o.get('Date ordered') or 'an unknown date'}.")
+                    gh.comment(new['number'], ordered_comment(o))
                 continue
             changed = False
             if issue['state'] == 'closed':
@@ -137,7 +170,10 @@ def sync(gh, orders, assignee, site_url=''):
             if set(want) != labels or issue['title'] != title_for(o):
                 gh.update(issue['number'], labels=want, title=title_for(o))
                 if status == 'Ordered' and 'ordered' not in labels:
-                    gh.comment(issue['number'], f"Marked as ordered on {o.get('Date ordered') or 'an unknown date'}.")
+                    gh.comment(issue['number'], ordered_comment(o))
+                changed = True
+            if (issue.get('body') or '') != body:          # editing the body sends no email
+                gh.update(issue['number'], body=body)
                 changed = True
             if changed:
                 log.append(f'{oid}: updated issue #{issue["number"]} ({status})')
@@ -154,12 +190,29 @@ def sync(gh, orders, assignee, site_url=''):
     return log
 
 
-def main():
+def ordered_comment(o):
+    text = f"Marked as ordered on {o.get('Date ordered') or 'an unknown date'}."
+    if o.get('Notes'):
+        text += f"\n\nNotes: {o['Notes']}"
+    return text
+
+
+def settings():
     repo = os.environ['GITHUB_REPOSITORY']
-    gh = GitHub(os.environ['GITHUB_TOKEN'], repo)
-    assignee = os.environ.get('ORDER_ASSIGNEE') or repo.split('/')[0]
-    site = os.environ.get('SITE_URL') or f"https://{repo.split('/')[0].lower()}.github.io/{repo.split('/')[1]}/"
-    log = sync(gh, read_orders(DATA_FILE), assignee, site)
+    owner, name = repo.split('/')
+    assignee = os.environ.get('ORDER_ASSIGNEE') or owner
+    site = os.environ.get('SITE_URL') or f'https://{owner.lower()}.github.io/{name}/'
+    return repo, assignee, site
+
+
+def run_sync(gh=None):
+    repo, assignee, site = settings()
+    gh = gh or GitHub(os.environ['GITHUB_TOKEN'], repo)
+    return sync(gh, read_orders(DATA_FILE), assignee, site, read_inventory(DATA_FILE))
+
+
+def main():
+    log = run_sync()
     print('\n'.join(log) if log else 'Orders and issues already match.')
 
 

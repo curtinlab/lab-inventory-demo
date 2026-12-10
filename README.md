@@ -32,9 +32,24 @@ It then edits the spreadsheet, commits and pushes. Product photos are never save
 
 The **Orders** sheet tracks each order through **Needed → Ordered → Received** (or **Cancelled**). On every push that changes the spreadsheet, the GitHub Action in `.github/workflows/order-issues.yml` keeps one GitHub issue per order up to date:
 
-- **A new Needed order** opens an issue assigned to the orderer, and GitHub emails them.
+- **A new Needed order** opens an issue assigned to the orderer. It @mentions them, so GitHub emails them the full details: item, vendor, catalog #, quantity, current stock and shelf.
 - **Marking it Ordered** relabels the issue and adds a comment.
 - **Received or Cancelled** closes the issue.
+
+### Replying to the order email
+
+The orderer can update an order by replying to its email. The reply must start with one of these words:
+- **`ordered`** marks the order as Ordered with today's date. Anything after the word is saved in the order's Notes, for example `ordered PO 4471, arriving Friday`.
+- **`cancel`** marks the order as Cancelled and closes the issue.
+
+GitHub posts the reply as a comment on the issue. The Action in `.github/workflows/order-replies.yml` then:
+- updates the Orders sheet
+- commits and pushes the change, trying again if someone else pushed at the same moment
+- updates the issue
+
+It only acts on replies from the repo owner, organization members and collaborators, because anyone can comment on a public repo's issues. Any other reply is treated as ordinary discussion.
+
+Deliveries still go through Claude: scan the item in, so the stock count goes up and the issue closes.
 
 The orderer is set by the repository variable `ORDER_ASSIGNEE`, currently `cdcurtin`. Change it under Settings → Secrets and variables → Actions → Variables. If it's empty, issues go to the repo owner, which only works when the owner is a person rather than an organization. GitHub sends these emails to the address on the orderer's GitHub account, under that account's notification settings.
 

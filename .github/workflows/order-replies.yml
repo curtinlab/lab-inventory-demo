@@ -1,0 +1,41 @@
+# When someone replies to an order issue (by email or on GitHub) starting with "ordered" or "cancel",
+# update the Orders sheet, push it, and update the issue.
+name: Order email replies
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: order-replies-${{ github.event.issue.number }}   # one reply at a time per order
+  cancel-in-progress: false
+
+jobs:
+  reply:
+    # Only order issues, and only people who belong to the repo (it is public, so anyone can comment).
+    if: >-
+      !github.event.issue.pull_request &&
+      contains(github.event.issue.labels.*.name, 'order') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install openpyxl
+      - name: Apply the reply
+        run: python .github/scripts/handle_reply.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ORDER_ASSIGNEE: ${{ vars.ORDER_ASSIGNEE || github.repository_owner }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          COMMENT_AUTHOR: ${{ github.event.comment.user.login }}
